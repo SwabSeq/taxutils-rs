@@ -49,7 +49,7 @@ fn globals(directory: &Path) -> PathBuf {
     let target = directory.join("globals");
     fs::create_dir(&target).unwrap();
     let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/ncbi");
-    for name in ["names.dmp", "nodes.dmp", "targets.json"] {
+    for name in ["names.dmp", "nodes.dmp"] {
         fs::copy(fixtures.join(name), target.join(name)).unwrap();
     }
     for source in ["nucl_gb", "nucl_wgs"] {

@@ -79,7 +79,6 @@ pub struct TopologyProfile {
 pub struct TaxonomicUtils {
     pub names: HashMap<TaxonId, String>,
     pub nodes: Vec<TaxonNode>,
-    pub target_taxa: Vec<TaxonId>,
     pub a2t: HashMap<String, TaxonId>,
     pub parent: HashMap<TaxonId, Option<TaxonId>>,
     pub(crate) canonical: bool,
@@ -109,7 +108,6 @@ impl TaxonomicUtils {
     pub(crate) fn from_parts(
         names: HashMap<TaxonId, String>,
         nodes: Vec<TaxonNode>,
-        target_taxa: Vec<TaxonId>,
         a2t: HashMap<String, TaxonId>,
         lookup_options: AccessionLookupOptions,
     ) -> Self {
@@ -135,7 +133,6 @@ impl TaxonomicUtils {
         Self {
             names,
             nodes,
-            target_taxa,
             a2t,
             parent,
             canonical: lookup_options.canonical,
@@ -809,7 +806,6 @@ mod tests {
                 .map(|(t, _, _, n)| (*t, (*n).to_owned()))
                 .collect(),
             nodes,
-            vec![],
             HashMap::new(),
             AccessionLookupOptions {
                 canonical: true,

@@ -16,17 +16,15 @@ use rapidgzip_core::Decoder;
 use rayon::prelude::*;
 use reqwest::blocking::Client;
 use rusqlite::{Connection, params};
-use serde_json::Value;
 
 use crate::accession::parse_accessions;
 use crate::fasta::CancellationToken;
 use crate::taxonomy::{
     AccessionLookupOptions, TaxonId, TaxonNode, TaxonomicUtils, assign_rank_codes, canonical_name,
-    rank_index, taxonomic_order,
+    rank_index,
 };
 
 const TAXDUMP_URL: &str = "https://ftp.ncbi.nih.gov/pub/taxonomy/taxdump.tar.gz";
-const TARGETS_URL: &str = "https://web.cs.ucla.edu/~wob/projects/taxutils/targets.json";
 const A2T_BASE_URL: &str = "https://ftp.ncbi.nih.gov/pub/taxonomy/accession2taxid";
 const GB_FILE: &str = "nucl_gb.accession2taxid.gz";
 const WGS_FILE: &str = "nucl_wgs.accession2taxid.gz";
@@ -88,7 +86,6 @@ pub struct TaxutilsOptions {
     pub canonical: bool,
     pub accessions: Option<Vec<String>>,
     pub low_memory: bool,
-    pub targets_json: Option<PathBuf>,
     pub refresh: bool,
     pub wgs: bool,
     pub save_folder: PathBuf,
@@ -102,7 +99,6 @@ impl Default for TaxutilsOptions {
             canonical: true,
             accessions: None,
             low_memory: true,
-            targets_json: None,
             refresh: false,
             wgs: false,
             save_folder: std::env::var_os("TAXUTILS_GLOBALS")
@@ -132,10 +128,6 @@ impl TaxutilsBuilder {
     }
     pub fn canonical(mut self, value: bool) -> Self {
         self.options.canonical = value;
-        self
-    }
-    pub fn targets_json(mut self, value: impl Into<PathBuf>) -> Self {
-        self.options.targets_json = Some(value.into());
         self
     }
     /// Re-fetch the managed taxonomy files and bring the accession database
@@ -169,18 +161,8 @@ pub(crate) fn load_taxutils(options: TaxutilsOptions) -> Result<TaxonomicUtils> 
     if options.refresh || !names_path.exists() || !nodes_path.exists() {
         download_taxonomy(&options.save_folder, &names_path, &nodes_path)?;
     }
-    let targets_path = if let Some(path) = &options.targets_json {
-        path.clone()
-    } else {
-        let path = options.save_folder.join("targets.json");
-        if options.refresh || !path.exists() {
-            download_file(TARGETS_URL, &path)?;
-        }
-        path
-    };
     let mut names = build_names(&names_path)?;
     let nodes = build_nodes(&nodes_path)?;
-    let target_taxa = build_target_taxa(&nodes, &names, &targets_path)?;
     if options.refresh || !options.low_memory {
         ensure_a2t_db(
             &options.save_folder,
@@ -221,7 +203,6 @@ pub(crate) fn load_taxutils(options: TaxutilsOptions) -> Result<TaxonomicUtils> 
     Ok(TaxonomicUtils::from_parts(
         names,
         nodes,
-        target_taxa,
         a2t,
         AccessionLookupOptions {
             canonical: options.canonical,
@@ -400,74 +381,6 @@ pub(crate) fn build_nodes(path: &Path) -> Result<Vec<TaxonNode>> {
             }
         })
         .collect())
-}
-
-fn build_target_taxa(
-    nodes: &[TaxonNode],
-    names: &HashMap<TaxonId, String>,
-    path: &Path,
-) -> Result<Vec<TaxonId>> {
-    let value: Value = serde_json::from_reader(File::open(path)?)?;
-    let pathogens = value
-        .get("pathogens")
-        .and_then(Value::as_object)
-        .context("targets JSON has no pathogens object")?;
-    let pathogen_taxa = pathogens
-        .values()
-        .map(|value| {
-            value
-                .as_i64()
-                .or_else(|| value.as_str().and_then(|text| text.parse().ok()))
-                .context("invalid pathogen taxid")
-        })
-        .collect::<Result<Vec<_>>>()?;
-    let mut parent = nodes
-        .iter()
-        .map(|node| (node.taxon, node.parent))
-        .collect::<HashMap<_, _>>();
-    parent.insert(1, None);
-    let mut children: HashMap<TaxonId, Vec<TaxonId>> = HashMap::new();
-    for node in nodes {
-        if node.taxon != 1
-            && let Some(parent) = parent.get(&node.taxon).copied().flatten()
-        {
-            children.entry(parent).or_default().push(node.taxon);
-        }
-    }
-    let rank_idx = nodes
-        .iter()
-        .map(|node| (node.taxon, node.rank_idx))
-        .collect::<HashMap<_, _>>();
-    let ranks = nodes
-        .iter()
-        .map(|node| (node.taxon, node.rank_code.clone()))
-        .collect();
-    let taxa = pathogen_taxa
-        .par_iter()
-        .map(|pathogen| {
-            let mut local = HashSet::new();
-            let mut stack = vec![*pathogen];
-            while let Some(node) = stack.pop() {
-                local.insert(node);
-                if let Some(values) = children.get(&node) {
-                    stack.extend(values.iter().rev().copied());
-                }
-            }
-            let mut current = parent.get(pathogen).copied().flatten();
-            while let Some(node) = current {
-                if rank_idx.get(&node).copied().unwrap_or(6) < 7 {
-                    break;
-                }
-                local.insert(node);
-                current = parent.get(&node).copied().flatten();
-            }
-            local
-        })
-        .reduce(HashSet::new, |mut all, local| {
-            all.extend(local);
-            all
-        });
-    Ok(taxonomic_order(taxa, &parent, &ranks, names))
 }
 
 fn a2t_paths(save_folder: &Path, wgs: bool) -> Vec<PathBuf> {
@@ -1931,7 +1844,6 @@ mod tests {
             ),
         )
         .unwrap();
-        fs::write(dir.path().join("targets.json"), r#"{"pathogens":{"a":12}}"#).unwrap();
         let tu = TaxonomicUtils::new(TaxutilsOptions {
             save_folder: dir.path().to_owned(),
             ..Default::default()
@@ -1939,7 +1851,7 @@ mod tests {
         .unwrap();
 
         assert_eq!(tu.node(14).unwrap().rank_code, "S2");
-        assert_eq!(tu.target_taxa, vec![10, 11, 12, 14]);
+        assert!(!dir.path().join("targets.json").exists());
         assert_eq!(tu.get_branch(14), vec![1, 2, 10, 11, 12, 14]);
         assert_eq!(tu.get_subtree(11), vec![11, 12, 14, 13]);
         assert_eq!(tu.get_lca(14, 13), 11);

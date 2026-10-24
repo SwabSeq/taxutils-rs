@@ -23,7 +23,6 @@ prepare_globals() {
     mkdir -p "$destination"
     cp "$fixtures/ncbi/names.dmp" "$destination/names.dmp"
     cp "$fixtures/ncbi/nodes.dmp" "$destination/nodes.dmp"
-    cp "$fixtures/ncbi/targets.json" "$destination/targets.json"
     gzip -c "$fixtures/ncbi/nucl_gb.accession2taxid.tsv" \
         > "$destination/nucl_gb.accession2taxid.gz"
     gzip -c "$fixtures/ncbi/nucl_wgs.accession2taxid.tsv" \

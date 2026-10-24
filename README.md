@@ -71,7 +71,6 @@ let tu = taxutils::TaxutilsBuilder::new()
 Managed resources include:
 
 - `names.dmp` and `nodes.dmp` from the NCBI taxdump
-- `targets.json`
 - `nucl_gb.accession2taxid.gz`
 - optional `nucl_wgs.accession2taxid.gz`
 - `nucl.accession2taxid.db` when using indexed SQLite lookup
@@ -182,7 +181,7 @@ the same scalar names and provides explicit, parallel batch forms:
 | `topology` | `topology` | `topologies` |
 | `topology(..., stat=...)` | `topology_stat` | `topology_stats` |
 
-The object exposes `names`, `nodes`, `parent`, `target_taxa`, and `a2t`, using
+The object exposes `names`, `nodes`, `parent`, and `a2t`, using
 typed Rust collections and records (`Vec`, `HashMap`, `HashSet`, `TaxonNode`,
 and `TopologyProfile`) where Python returns pandas or NumPy containers.
 

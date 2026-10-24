@@ -566,7 +566,6 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         fs::write(dir.path().join("nodes.dmp"), "1 | 1 | no rank |\n10 | 1 | species |\n11 | 10 | no rank |\n12 | 11 | no rank |\n13 | 12 | no rank |\n14 | 11 | no rank |\n15 | 14 | no rank |\n16 | 12 | no rank |\n").unwrap();
         fs::write(dir.path().join("names.dmp"), "1 | root | | scientific name |\n10 | Influenza A virus | | scientific name |\n11 | intermediate | | scientific name |\n12 | subtype parent | | scientific name |\n13 | Influenza A virus (A/Test/1/2020(H1N1)) | | scientific name |\n14 | other parent | | scientific name |\n15 | Influenza A virus (A/Other/2/2020(H1N1)) | | scientific name |\n16 | Influenza A virus (A/Test/1/2020(H2N2)) | | scientific name |\n").unwrap();
-        fs::write(dir.path().join("targets.json"), "{\"pathogens\":{}}").unwrap();
         gzip(
             &dir.path().join("nucl_gb.accession2taxid.gz"),
             "accession\taccession.version\ttaxid\tgi\nNC_000001\tNC_000001.1\t10\t0\nNC_000002\tNC_000002.1\t10\t0\nNC_000003\tNC_000003.1\t10\t0\nNC_000004\tNC_000004.1\t10\t0\nNC_000005\tNC_000005.1\t10\t0\nNC_000007\tNC_000007.1\t13\t0\n",
@@ -792,7 +791,7 @@ mod tests {
             .is_err()
         );
         assert_eq!(fs::read(dir.path().join(METADATA)).unwrap(), original);
-        assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 5);
+        assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 4);
     }
 
     #[test]

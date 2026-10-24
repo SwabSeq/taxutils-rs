@@ -103,7 +103,6 @@ def main():
             [taxon, native(tu.parent.get(taxon))]
             for taxon in [1, 2, 3, 10, 11, 12, 13, 14, 15, 10239, 20, 21, 22]
         ],
-        "target_taxa": native(tu.target_taxa),
         "branch": native(tu.get_branch(14)),
         "subtree": native(tu.get_subtree(12)),
         "ancestors": native(tu.get_ancestor([14, 15, 22], "F")),

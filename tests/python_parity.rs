@@ -21,7 +21,7 @@ fn python_root() -> PathBuf {
 fn prepare_fixture() -> tempfile::TempDir {
     let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/ncbi");
     let temporary = tempfile::tempdir().expect("create fixture directory");
-    for filename in ["names.dmp", "nodes.dmp", "targets.json"] {
+    for filename in ["names.dmp", "nodes.dmp"] {
         fs::copy(fixture.join(filename), temporary.path().join(filename))
             .expect("copy fixture resource");
     }
@@ -167,7 +167,6 @@ fn rust_results(fixture: &Path) -> Value {
         "names": names,
         "nodes": tu.nodes,
         "parents": parents,
-        "target_taxa": tu.target_taxa,
         "branch": tu.get_branch(14),
         "subtree": tu.get_subtree(12),
         "ancestors": tu.get_ancestors(&[14, 15, 22], "F").unwrap(),
